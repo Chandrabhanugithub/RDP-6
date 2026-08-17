@@ -1,0 +1,47 @@
+name: Windows Server 2019 via Tailscale
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    # This line tells GitHub to boot up a Windows Server 2019 machine
+    runs-on: windows-2019
+    
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Configure Administrator Password
+        shell: powershell
+        run: |
+          # Sets a standard password for the administrator account to let you log in via RDP
+          $Password = ConvertTo-SecureString "CloudServer2019!" -AsPlainText -Force
+          Set-LocalUser -Name "Administrator" -Password $Password
+
+      - name: Enable RDP (Remote Desktop)
+        shell: powershell
+        run: |
+          Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name "fDenyTSConnections" -Value 0
+          Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
+          Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp' -Name "UserAuthentication" -Value 0
+
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@v3
+        with:
+          authkey: ${{ secrets.TS_AUTHKEY }}
+          version: latest
+
+      - name: Keep Alive Loop
+        shell: powershell
+        run: |
+          Write-Host "=========================================================="
+          Write-Host "Windows Server 2019 is Ready!"
+          Write-Host "Connect using your Tailscale IP on port 3389."
+          Write-Host "Username: Administrator"
+          Write-Host "Password: CloudServer2019!"
+          Write-Host "=========================================================="
+          
+          # This keeps the server running so it doesn't instantly close the workflow
+          $Timeout = New-TimeSpan -Hours 5 -Minutes 30
+          Start-Sleep -Seconds $Timeout.TotalSeconds
